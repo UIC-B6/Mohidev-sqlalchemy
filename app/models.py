@@ -20,7 +20,7 @@ from app.database import BaseT
 
 class Base(BaseT):
     __abstract__ = True
-    
+
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[DateTime] = mapped_column(
@@ -44,10 +44,10 @@ class User(Base):
     bio: Mapped[str] = mapped_column(String(255), nullable=True)
     age: Mapped[int] = mapped_column(SmallInteger, nullable=True)
     gender: Mapped[str] = mapped_column(String(250), nullable=True)
-    country_id: Mapped[str] = mapped_column(
+    country_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("countries.id", ondelete="CASCADE"), nullable=True
     )
-    region_id: Mapped[str] = mapped_column(
+    region_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("regions.id", ondelete="CASCADE"), nullable=True
     )
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -56,7 +56,7 @@ class User(Base):
     last_login: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=func.now()
     )
-    
+
     avatar: Mapped["Media"] = relationship("Media", back_populates="user")
     country: Mapped["Country"] = relationship("Country", back_populates="users")
     region: Mapped["Region"] = relationship("Region", back_populates="users")
@@ -69,6 +69,30 @@ class User(Base):
     certificates: Mapped[list["UserCertificate"]] = relationship(
         "UserCertificate", back_populates="user"
     )
+    
+    enrollments: Mapped[list["Enrollment"]] = relationship(
+        "Enrollment", back_populates="user"
+    )
+    questions: Mapped[list["LessonQuestion"]] = relationship(
+        "LessonQuestion", back_populates="user"
+    )
+    
+    rates : Mapped[list["LessonRate"]] = relationship(
+        "LessonRate", back_populates="user"
+    )
+    
+    answers : Mapped[list["LessonAnswer"]] = relationship(
+        "LessonAnswer", back_populates="user"
+    )
+    
+    attempts : Mapped[list["UserHomeworkAttempt"]] = relationship(
+        "UserHomeworkAttempt", back_populates="user"
+    )
+    
+    notifications: Mapped[list["Notification"]] = relationship(
+        "Notification", back_populates="user"
+    )
+    
 
     @property
     def fullname(self):
@@ -90,7 +114,7 @@ class UserExperience(Base):
     skills: Mapped[dict] = mapped_column(JSON, nullable=True)
     start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     end_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
-    
+
     user: Mapped["User"] = relationship("User", back_populates="experiences")
 
     def __repr__(self):
@@ -109,7 +133,7 @@ class UserEducation(Base):
     field: Mapped[str] = mapped_column(String(100))
     start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     end_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
-    
+
     user: Mapped["User"] = relationship("User", back_populates="educations")
 
     def __repr__(self):
@@ -140,7 +164,7 @@ class UserCertificate(Base):
         BigInteger, ForeignKey("media.id", ondelete="CASCADE")
     )
     name: Mapped[str] = mapped_column(String(100))
-    
+
     user: Mapped["User"] = relationship("User", back_populates="certificates")
     course: Mapped["Course"] = relationship("Course", back_populates="certificates")
     attachment: Mapped["Media"] = relationship("Media", back_populates="certificates")
@@ -165,7 +189,7 @@ class Course(Base):
     )
     reward_stars: Mapped[int] = mapped_column(Integer)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False)
-    
+
     author: Mapped["Author"] = relationship("Author", back_populates="courses")
     banner: Mapped["Media"] = relationship("Media", back_populates="courses")
     category: Mapped["Category"] = relationship("Category", back_populates="courses")
@@ -177,9 +201,14 @@ class Course(Base):
     #     "Tag", secondary="course_tags", back_populates="courses"
     # )
     # 2
-    tags: Mapped[list["CourseTag"]] = relationship(
-        "CourseTag", back_populates="course"
+    tags: Mapped[list["CourseTag"]] = relationship("CourseTag", back_populates="course")
+    enrollments: Mapped[list["Enrollment"]] = relationship(
+        "Enrollment", back_populates="course"
     )
+    
+    modules: Mapped[list["Module"]] = relationship("Module", back_populates="course")
+    
+    notifications: Mapped[list["Notification"]] = relationship("Notification", back_populates="course")
 
     def __repr__(self):
         return f"Course(name={self.name})"
@@ -195,15 +224,16 @@ class Author(Base):
         BigInteger, ForeignKey("media.id", ondelete="CASCADE"), nullable=True
     )
     experience_years: Mapped[int] = mapped_column(SmallInteger)
-    
+
     courses: Mapped[list["Course"]] = relationship("Course", back_populates="author")
     avatar: Mapped["Media"] = relationship("Media", back_populates="authors")
+    
 
     def __repr__(self):
         return f"Author(first_name={self.first_name})"
 
 
-class CourseTag(Base):
+class CourseTag(BaseT):
     __tablename__ = "course_tags"
 
     course_id: Mapped[int] = mapped_column(
@@ -231,6 +261,10 @@ class Enrollment(Base):
     )
     start_date: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     end_date: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    
+    # relationships
+    user: Mapped["User"] = relationship("User", back_populates="enrollments")
+    course: Mapped["Course"] = relationship("Course", back_populates="enrollments")
 
     def __repr__(self):
         return f"Enrollment(user_id={self.user_id})"
@@ -244,6 +278,11 @@ class Module(Base):
     )
     name: Mapped[str] = mapped_column(String(100))
     sort_order: Mapped[int] = mapped_column(Integer)
+    
+    # relationships
+    course: Mapped["Course"] = relationship("Course", back_populates="modules")
+    notifications: Mapped[list["Notification"]] = relationship("Notification", back_populates="module")
+    lessons: Mapped[list["Lesson"]] = relationship("Lesson", back_populates="module")
 
     def __repr__(self):
         return f"Module(course_id={self.course_id})"
@@ -251,7 +290,7 @@ class Module(Base):
 
 class Lesson(Base):
     __tablename__ = "lessons"
-    
+
     module_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("modules.id", ondelete="CASCADE")
     )
@@ -265,6 +304,25 @@ class Lesson(Base):
     max_attempt_count: Mapped[int] = mapped_column(Integer)
     attempt_interval_hours: Mapped[int] = mapped_column(Integer)
     sort_order: Mapped[int] = mapped_column(Integer)
+    
+    # relationships
+    module: Mapped["Module"] = relationship("Module", back_populates="lessons")
+    video: Mapped["Media"] = relationship("Media", back_populates="lessons")
+    questions: Mapped[list["LessonQuestion"]] = relationship(
+        "LessonQuestion", back_populates="lesson"
+    )
+    resources: Mapped[list["LessonResource"]] = relationship(
+        "LessonResource", back_populates="lesson"
+    )
+    rates: Mapped[list["LessonRate"]] = relationship("LessonRate", back_populates="lesson")
+    answers: Mapped[list["LessonAnswer"]] = relationship(
+        "LessonAnswer", back_populates="lesson"
+    )
+
+    attempts: Mapped[list["UserHomeworkAttempt"]] = relationship(
+        "UserHomeworkAttempt", back_populates="lesson"
+    )
+    
 
     def __repr__(self):
         return f"Lesson(module_id={self.module_id})"
@@ -280,9 +338,18 @@ class LessonQuestion(Base):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE")
     )
     text: Mapped[str] = mapped_column(String(100))
+    
+    # relationships
+    lesson: Mapped["Lesson"] = relationship("Lesson", back_populates="questions")
+    user: Mapped["User"] = relationship("User", back_populates="questions")
+    answers: Mapped[list["LessonAnswer"]] = relationship(
+        "LessonAnswer", back_populates="question"
+    )
 
     def __repr__(self):
         return f"LessonQuestion(lesson_id={self.lesson_id})"
+    
+    
 
 
 class LessonResource(Base):
@@ -295,11 +362,32 @@ class LessonResource(Base):
         BigInteger, ForeignKey("media.id", ondelete="CASCADE")
     )
     caption: Mapped[str] = mapped_column(String(100))
+    
+    # relationships
+    lesson: Mapped["Lesson"] = relationship("Lesson", back_populates="resources")
+    resource: Mapped["Media"] = relationship("Media", back_populates="resources")
 
     def __repr__(self):
         return f"LessonResource(lesson_id={self.lesson_id})"
 
 
+# class LessonRate(Base):
+#     __tablename__ = "lesson_rates"
+
+#     lesson_id: Mapped[int] = mapped_column(
+#         BigInteger, ForeignKey("lessons.id", ondelete="CASCADE")
+#     )
+#     user_id: Mapped[int] = mapped_column(
+#         BigInteger, ForeignKey("users.id", ondelete="CASCADE")
+#     )
+#     star_count: Mapped[int] = mapped_column(Integer)
+#     comment: Mapped[str] = mapped_column(String(100))
+
+#     def __repr__(self):
+#         return f"LessonRate(lesson_id={self.lesson_id})"
+
+# 1. Modelni tuzatish (agar sizga tegishli bo'lsa)
+# models.py faylida LessonRate klassida:
 class LessonRate(Base):
     __tablename__ = "lesson_rates"
 
@@ -310,15 +398,18 @@ class LessonRate(Base):
         BigInteger, ForeignKey("users.id", ondelete="CASCADE")
     )
     star_count: Mapped[int] = mapped_column(Integer)
-    comment: Mapped[str] = mapped_column(String(100))
+    comment: Mapped[str] = mapped_column(String(100), nullable=True)  # nullable=True qo'shing
+    
+    # relationships
+    lesson: Mapped["Lesson"] = relationship("Lesson", back_populates="rates")
+    user: Mapped["User"] = relationship("User", back_populates="rates")
 
     def __repr__(self):
         return f"LessonRate(lesson_id={self.lesson_id})"
 
-
 class LessonAnswer(Base):
     __tablename__ = "lesson_answers"
-    
+
     lesson_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("lessons.id", ondelete="CASCADE")
     )
@@ -330,6 +421,11 @@ class LessonAnswer(Base):
     )
     text: Mapped[str] = mapped_column(String(100))
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False)
+    
+    # relationships
+    lesson: Mapped["Lesson"] = relationship("Lesson", back_populates="answers")
+    user: Mapped["User"] = relationship("User", back_populates="answers")
+    question: Mapped["LessonQuestion"] = relationship("LessonQuestion", back_populates="answers")
 
     def __repr__(self):
         return f"LessonAnswer(lesson_id={self.lesson_id})"
@@ -349,6 +445,11 @@ class UserHomeworkAttempt(Base):
     )
     title: Mapped[str] = mapped_column(String(100))
     description: Mapped[str] = mapped_column(String(100))
+    
+    # relationships
+    lesson: Mapped["Lesson"] = relationship("Lesson", back_populates="attempts")
+    user: Mapped["User"] = relationship("User", back_populates="attempts")
+    workfile: Mapped["Media"] = relationship("Media", back_populates="attempts")
 
     def __repr__(self):
         return f"UserHomeworkAttempt(lesson_id={self.lesson_id})"
@@ -375,6 +476,13 @@ class Notification(Base):
     image_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("media.id", ondelete="CASCADE"), nullable=True
     )
+    
+    # relationships
+    user: Mapped["User"] = relationship("User", back_populates="notifications")
+    course: Mapped["Course"] = relationship("Course", back_populates="notifications")
+    module: Mapped["Module"] = relationship("Module", back_populates="notifications")
+    category: Mapped["Category"] = relationship("Category", back_populates="notifications")
+    image: Mapped["Media"] = relationship("Media", back_populates="notifications")
 
     def __repr__(self):
         return f"Notification(user_id={self.user_id})"
@@ -387,13 +495,19 @@ class Media(Base):
     __tablename__ = "media"
 
     file: Mapped[str] = mapped_column(String(100), nullable=True)
-    
+
     user: Mapped["User"] = relationship("User", back_populates="avatar")
     certificates: Mapped[list["UserCertificate"]] = relationship(
         "UserCertificate", back_populates="attachment"
     )
     authors: Mapped[list["Author"]] = relationship("Author", back_populates="avatar")
     courses: Mapped[list["Course"]] = relationship("Course", back_populates="banner")
+    resources: Mapped[list["LessonResource"]] = relationship("LessonResource", back_populates="resource")
+    attempts: Mapped[list["UserHomeworkAttempt"]] = relationship("UserHomeworkAttempt", back_populates="workfile")
+    notifications: Mapped[list["Notification"]] = relationship("Notification", back_populates="image")
+    lessons: Mapped[list["Lesson"]] = relationship("Lesson", back_populates="video")
+    
+    
 
     def __repr__(self):
         return f"Media(user_id={self.user_id})"
@@ -405,7 +519,7 @@ class Country(BaseT):
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=True)
     code: Mapped[str] = mapped_column(String(100), nullable=True)
-    
+
     users: Mapped[list["User"]] = relationship("User", back_populates="country")
     regions: Mapped[list["Region"]] = relationship("Region", back_populates="country")
 
@@ -421,7 +535,7 @@ class Region(BaseT):
     country_id: Mapped[int] = mapped_column(
         BigInteger, ForeignKey("countries.id", ondelete="CASCADE")
     )
-    
+
     users: Mapped[list["User"]] = relationship("User", back_populates="region")
     country: Mapped["Country"] = relationship("Country", back_populates="regions")
 
@@ -434,8 +548,9 @@ class Category(BaseT):
 
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     name: Mapped[str] = mapped_column(String(100), nullable=True)
-    
+
     courses: Mapped[list["Course"]] = relationship("Course", back_populates="category")
+    notifications: Mapped[list["Notification"]] = relationship("Notification", back_populates="category")
 
     def __repr__(self):
         return f"Category(id={self.id})"
@@ -450,6 +565,8 @@ class Tag(BaseT):
     course_tags: Mapped[list["CourseTag"]] = relationship(
         "CourseTag", back_populates="tag"
     )
+    
+    
 
     def __repr__(self):
         return f"Tag(id={self.id})"
